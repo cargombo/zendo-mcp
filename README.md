@@ -11,6 +11,10 @@ Claude **commit etmir**. Yoxlamaq, commit etmək və taskı WT-yə keçirmək si
 Clone etmək lazım deyil:
 
 ```bash
+# Windows
+claude mcp add --scope user zendo -- cmd /c npx -y github:cargombo/zendo-mcp
+
+# macOS / Linux / WSL
 claude mcp add --scope user zendo -- npx -y github:cargombo/zendo-mcp
 ```
 
