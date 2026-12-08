@@ -86,19 +86,32 @@ async function api(method, pathname, { query, body } = {}) {
   const url = new URL(cfg.apiUrl + pathname);
   for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
 
+  // Redirect-ləri əl ilə izləyirik: fetch 301/302-də POST-u GET-ə çevirir (məs. http→https).
+  // Token yalnız eyni host-a göndərilir.
   let res;
-  try {
-    res = await fetch(url, {
-      method,
-      headers: {
-        'X-Api-Token': cfg.token,
-        Accept: 'application/json',
-        ...(body ? { 'Content-Type': 'application/json' } : {}),
-      },
-      body: body ? JSON.stringify(body) : undefined,
-    });
-  } catch (e) {
-    throw new UserError(`Zendo API-yə qoşulmaq alınmadı (${cfg.apiUrl}): ${e.message}`);
+  let target = url;
+  for (let hop = 0; ; hop++) {
+    try {
+      res = await fetch(target, {
+        method,
+        redirect: 'manual',
+        headers: {
+          'X-Api-Token': cfg.token,
+          Accept: 'application/json',
+          ...(body ? { 'Content-Type': 'application/json' } : {}),
+        },
+        body: body ? JSON.stringify(body) : undefined,
+      });
+    } catch (e) {
+      throw new UserError(`Zendo API-yə qoşulmaq alınmadı (${cfg.apiUrl}): ${e.message}`);
+    }
+    const location = res.headers.get('location');
+    if (res.status < 300 || res.status >= 400 || !location) break;
+    const next = new URL(location, target);
+    if (hop >= 3 || next.hostname !== url.hostname) {
+      throw new UserError(`Zendo API yönləndirir (${res.status} → ${next.origin}). .zendo.json-dakı api_url-i yoxlayın — https:// ilə olmalıdır.`);
+    }
+    target = next;
   }
 
   const text = await res.text();
