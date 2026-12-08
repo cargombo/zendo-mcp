@@ -1,6 +1,6 @@
 # zendo-mcp
 
-Zendo board-dakı taskları Claude Code-a verən MCP server. Claude sizə təyin olunmuş tasklar arasından **In Progress** sütunundakı **"Claude həll etsin"** işarəli olanları özü götürür və lokalda həll edir. Sonra mövcud testləri işlədir və taska **"hazırdır"** hesabatı yazır.
+Zendo board-dakı taskları Claude Code-a verən MCP server. Claude sizə təyin olunmuş tasklar arasından **In Progress** sütunundakı (və admin-in "Claude bu sütundan götürsün" kimi işarələdiyi sütunlardakı) **"Claude həll etsin"** işarəli olanları özü götürür və lokalda həll edir. Sonra mövcud testləri işlədir və taska **"hazırdır"** hesabatı yazır.
 
 Claude **commit etmir**. Yoxlamaq, commit etmək və taskı WT-yə keçirmək sizin işinizdir.
 
@@ -52,7 +52,7 @@ Layihə qovluğunda Claude Code açın və bunu yazın:
 | Alət | Nə edir |
 |---|---|
 | `zendo_project` | `.zendo.json` bağlantısını yoxlayır |
-| `zendo_my_tasks` | Mənə təyin olunmuş, In Progress-də olan, Claude işarəli tasklar |
+| `zendo_my_tasks` | Mənə təyin olunmuş, In Progress-də (və ya Claude mənbə sütununda) olan, Claude işarəli tasklar |
 | `zendo_get_task` | Taskın təsviri, checklist-i, şərhləri, attachment-ləri və asılılıqları |
 | `zendo_get_image` | Taskdakı şəklə baxmaq |
 | `zendo_set_status` | `queued` / `working` / `ready` / `failed` (`working` = kilid) |

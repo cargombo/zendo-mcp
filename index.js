@@ -151,14 +151,14 @@ server.registerTool('zendo_project', {
 
 server.registerTool('zendo_my_tasks', {
   title: 'Mənim Claude tasklarım',
-  description: 'Bu layihədə istifadəçiyə təyin olunmuş, "In Progress" sütununda olan və "Claude həll etsin" işarəli taskları qaytarır (claude_status və açıq asılılıqlarla). blocked=true olan task bağlandığı task Done olmadığı üçün İŞLƏNMƏMƏLİDİR.',
+  description: 'Bu layihədə istifadəçiyə təyin olunmuş, Claude mənbə sütununda ("In Progress" və admin-in işarələdiyi əlavə sütunlar) olan və "Claude həll etsin" işarəli taskları qaytarır (claude_status və açıq asılılıqlarla). blocked=true olan task bağlandığı task Done olmadığı üçün İŞLƏNMƏMƏLİDİR.',
   inputSchema: {},
   annotations: { readOnlyHint: true },
 }, wrap(async () => {
   const cfg = loadConfig();
   const tasks = await api('GET', '/external/claude/tasks', { query: { project_id: cfg.projectId } });
   if (!tasks.length) {
-    return ok('Həll ediləcək task yoxdur. Task Claude-a verilmək üçün: (1) task detalında "Claude həll etsin" düyməsi basılmalı, (2) task istifadəçiyə təyin olunmalı, (3) In Progress sütununda olmalıdır.');
+    return ok('Həll ediləcək task yoxdur. Task Claude-a verilmək üçün: (1) task detalında "Claude həll etsin" düyməsi basılmalı, (2) task istifadəçiyə təyin olunmalı, (3) In Progress sütununda və ya admin-in "Claude bu sütundan götürsün" kimi işarələdiyi sütunda olmalıdır.');
   }
   return ok(tasks);
 }));
@@ -223,7 +223,7 @@ server.registerTool('zendo_add_comment', {
 
 server.registerPrompt('work', {
   title: 'Zendo tasklarımı həll et',
-  description: 'In Progress-dəki Claude işarəli tasklarımı götür, qruplaşdır, həll et, test et və "hazırdır" hesabatı yaz (commit etmədən).',
+  description: 'In Progress-dəki (və Claude mənbəyi kimi işarələnmiş sütunlardakı) Claude işarəli tasklarımı götür, qruplaşdır, həll et, test et və "hazırdır" hesabatı yaz (commit etmədən).',
 }, () => ({
   messages: [{ role: 'user', content: { type: 'text', text: WORK_PROMPT } }],
 }));
