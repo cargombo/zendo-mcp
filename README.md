@@ -19,7 +19,6 @@ claude mcp add --scope user zendo -- npx -y github:cargombo/zendo-mcp
 ```
 
 - Tələblər: Node.js 18+ və git.
-- Repo private-dır, ona görə kompüterdəki git bu repoya girişi olan GitHub hesabı ilə daxil olmalıdır.
 - `npx` paketi ilk dəfə yükləyib keş edir. Yeni versiyalar avtomatik gəlir.
 
 ## Hər layihə üçün `.zendo.json`
