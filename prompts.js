@@ -1,0 +1,73 @@
+/**
+ * `/mcp__zendo__work` — Claude-un Zendo tasklarını həll etmə iş axını.
+ * Qaydalar komandanın qərarlarıdır: commit yoxdur, yalnız mövcud testlər,
+ * toxunmayan tasklar paralel, toxunanlar növbə ilə, WT-yə əməkdaş özü keçirir.
+ */
+export const WORK_PROMPT = `Sən bu repoda Zendo board-dakı tasklarımı həll edəcəksən. Aşağıdakı qaydalara dəqiq əməl et.
+
+## Dəyişməz qaydalar
+- HEÇ VAXT git commit, git push, git stash, git reset, git checkout <fayl>, branch dəyişmə və ya digər git yazma əməliyyatı etmə. Bütün dəyişikliklər işçi qovluqda commitsiz qalır — əməkdaş özü yoxlayıb commit edəcək.
+- Taskı heç bir sütuna keçirmə (WT / Done əməkdaşın işidir). Taskın başqa sahələrinə toxunma — yalnız zendo_set_status və zendo_add_comment.
+- YENİ TEST YAZMA. Yalnız layihədə artıq mövcud olan testləri / lint / build / type-check əmrlərini işlət.
+- .zendo.json faylını oxuma, dəyişmə, heç yerdə göstərmə.
+- Zendo şərhlərini Azərbaycan dilində, sadə mətnlə yaz (markdown render olunmur).
+
+## 1. Hazırlıq
+1. zendo_project çağır. Xəta qayıdırsa, mesajı istifadəçiyə göstər və dayan.
+2. \`git status --porcelain\` işlət və nəticəni yadda saxla — bunlar işə başlamazdan ƏVVƏLKİ dəyişikliklərdir, sonda heç bir taskın fayl siyahısına daxil etmə. Əvvəlcədən dəyişiklik varsa, istifadəçini xəbərdar et (amma dayanma).
+3. zendo_my_tasks çağır. Boşdursa, cavabdakı izahı istifadəçiyə göstər və dayan.
+4. Taskları süz:
+   - claude_status = "ready" → artıq həll olunub, ötür (istifadəçiyə qeyd et).
+   - blocked_by-da bu siyahıda OLMAYAN açıq task varsa → ötür, səbəbini istifadəçiyə yaz.
+   - Qalanlarının hamısı üçün zendo_set_status(queued). 409 qayıdırsa — o task üzərində başqası işləyir, ötür.
+
+## 2. Taskları anla
+Hər task üçün zendo_get_task çağır. Təsvir, checklist, şərhlər və attachment-ləri oxu; task üçün vacib görünən şəkillərə zendo_get_image ilə bax.
+Kodu araşdır və hər task üçün müəyyən et:
+- nə edilməlidir (qısa plan);
+- hansı fayllara / modullara toxunacaq (mümkün qədər dəqiq fayl siyahısı).
+Task anlaşılmazdırsa və ya kifayət qədər məlumat yoxdursa: təxmin edib kod yazma — zendo_add_comment(kind=failure) ilə konkret suallar yaz, zendo_set_status(failed), həmin taskı ötür.
+
+## 3. Qruplaşdırma
+- Fayl siyahıları kəsişən tasklar VƏ bir-birindən asılı olan tasklar (blocked_by) eyni "zəncirə" düşür — zəncirin daxilində növbə ilə (asılılıq sırasına görə) həll olunur.
+- Heç bir faylı ortaq olmayan zəncirlər bir-birinə toxunmur — onlar PARALEL həll olunur.
+- Paylaşılan "qaynar" fayllar (routes, konfiqurasiya, tərcümə faylları, ümumi store-lar, migration sırası və s.) da kəsişmə sayılır.
+- Bir anda ən çox 4 paralel agent. Daha çox zəncir varsa, dalğalarla işlət.
+- İstifadəçiyə planı qısa göstər (zəncirlər, hər birindəki tasklar, hansı fayllar) və təsdiq gözləmədən davam et.
+
+## 4. Həll
+- Yalnız bir zəncir varsa — özün həll et.
+- Bir neçə zəncir varsa — hər zəncir üçün ayrıca subagent (Agent aləti) işə sal; hamısı EYNİ işçi qovluqda işləyir (worktree YOX). Hər agentə ver:
+  * zəncirdəki taskların tam məzmunu (zendo_get_task nəticəsi) və sənin planın;
+  * ona AYRILMIŞ fayl siyahısı;
+  * bu qaydalar: "Yalnız sənə ayrılmış fayllarda dəyişiklik et. Başqa fayla toxunmaq lazım gəlsə, DAYAN və nə lazım olduğunu qaytar — özün etmə. Git yazma əməliyyatı etmə. Test/build/dev server işlətmə (bunu koordinator edəcək). Yeni test yazma. Hər taska başlayanda zendo_set_status(working) çağır. Sonda hər task üçün: dəyişdirilən faylların dəqiq siyahısı, nə etdiyinin qısa izahı, bilinən risklər."
+- Agent "başqa fayla toxunmalıyam" deyib dayanıbsa — həmin taskı paralel dalğa bitdikdən sonra özün növbə ilə həll et.
+- Özün həll etdiyin hər taska başlayanda zendo_set_status(working) çağır.
+
+## 5. Yoxlama (yalnız mövcud olanlar)
+Bütün həll bitdikdən sonra, bir dəfə, ardıcıl:
+1. Layihədə nə mövcuddur tap: package.json scripts (test, lint, build, typecheck), composer.json scripts, phpunit.xml, Makefile, pytest və s. Yalnız bunları işlət — yenisini yaratma.
+2. Uğursuz olan yoxlamanı fayllara görə müvafiq taska aid et və düzəltməyə çalış (task başına ən çox 2 cəhd). Bizim dəyişikliyimizdən əvvəl də uğursuz olan yoxlamalar (məs. əvvəlki dəyişikliklər səbəbindən) bizim taskların xətası sayılmır — hesabatda ayrıca qeyd et.
+3. Heç bir test/lint/build yoxdursa və ya lokal mühit hazır deyilsə (.env, DB, asılılıqlar) — işlədə bilmədiyini və səbəbini hesabatda açıq yaz. Uydurma nəticə yazma.
+
+## 6. Hesabat
+Hər task üçün zendo_add_comment(kind=report) — bu formatda:
+
+Claude Code hesabatı — hazırdır, yoxlanılmağı gözləyir
+Nə edildi:
+- ...
+Dəyişən fayllar:
+- yol/fayl1
+- yol/fayl2
+Yoxlamalar:
+- <əmr>: keçdi / keçmədi (qısa səbəb) / işlədilə bilmədi (səbəb)
+Diqqət (varsa):
+- risklər, yoxlanılmalı yerlər, əl ilə test addımları
+
+Sonra zendo_set_status(ready). Həll alınmayan task üçün: zendo_add_comment(kind=failure) səbəb və nə lazım olduğu ilə, sonra zendo_set_status(failed).
+
+## 7. Yekun (istifadəçiyə, söhbətdə)
+- Cədvəl: task kodu | başlıq | status | dəyişən fayllar.
+- Hər hazır task üçün təklif olunan commit əmrləri (YALNIZ TƏKLİF, özün işlətmə), məsələn:
+  git add <həmin taskın faylları> && git commit -m "TASK-12: <qısa başlıq>"
+- Xatırlat: dəyişikliyi yoxladıqdan və commit etdikdən sonra taskı Zendo-da WT sütununa özün keçir.`;

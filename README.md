@@ -1,1 +1,67 @@
 # zendo-mcp
+
+Zendo board-dakı taskları Claude Code-a verən MCP server. Claude sizə təyin olunmuş tasklar arasından **In Progress** sütunundakı **"Claude həll etsin"** işarəli olanları özü götürür və lokalda həll edir. Sonra mövcud testləri işlədir və taska **"hazırdır"** hesabatı yazır.
+
+Claude **commit etmir**. Yoxlamaq, commit etmək və taskı WT-yə keçirmək sizin işinizdir.
+
+Ətraflı təlimat: Zendo → sol menyu → **Claude Code** səhifəsi.
+
+## Quraşdırma (bir dəfə)
+
+```bash
+git clone <bu repo> zendo-mcp
+cd zendo-mcp
+npm install
+claude mcp add --scope user zendo -- node /tam/yol/zendo-mcp/index.js
+```
+
+Tələb: Node.js 18+.
+
+## Hər layihə üçün `.zendo.json`
+
+Layihə repo qovluğunun kökündə saxlayın. Məzmunu Zendo-dakı **Claude Code** səhifəsindən kopyalayın:
+
+```json
+{
+  "api_url": "https://api.zendo.az/api/v1",
+  "project_id": 42,
+  "token": "..."
+}
+```
+
+- MCP faylı avtomatik `.git/info/exclude`-a əlavə edir, ona görə fayl **commit olunmur**.
+- Fayl cari qovluqdan yuxarıya doğru axtarılır. Başqa yer üçün `ZENDO_CONFIG` env dəyişənindən istifadə edin.
+
+## İstifadə
+
+Layihə qovluğunda Claude Code açın və bunu yazın:
+
+```
+/mcp__zendo__work
+```
+
+## Alətlər
+
+| Alət | Nə edir |
+|---|---|
+| `zendo_project` | `.zendo.json` bağlantısını yoxlayır |
+| `zendo_my_tasks` | Mənə təyin olunmuş, In Progress-də olan, Claude işarəli tasklar |
+| `zendo_get_task` | Taskın təsviri, checklist-i, şərhləri, attachment-ləri və asılılıqları |
+| `zendo_get_image` | Taskdakı şəklə baxmaq |
+| `zendo_set_status` | `queued` / `working` / `ready` / `failed` (`working` = kilid) |
+| `zendo_add_comment` | Taska sistem şərhi yazmaq |
+
+## Tövsiyə olunan Claude Code ayarları (`~/.claude/settings.json`)
+
+```json
+{
+  "permissions": {
+    "deny": [
+      "Bash(git commit:*)",
+      "Bash(git push:*)",
+      "Read(**/.zendo.json)",
+      "Edit(**/.zendo.json)"
+    ]
+  }
+}
+```
