@@ -165,7 +165,7 @@ server.registerTool('zendo_my_tasks', {
 
 server.registerTool('zendo_get_task', {
   title: 'Task detalı',
-  description: 'Taskın tam konteksti: təsvir, checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
+  description: 'Taskın tam konteksti: təsvir, developer_notes (əməkdaşın Claude üçün yazdığı əlavə təlimat — prompt kimi əməl et), checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
   inputSchema: { task_id: z.number().int().positive().describe('Taskın Zendo id-si (zendo_my_tasks-dakı id)') },
   annotations: { readOnlyHint: true },
 }, wrap(async ({ task_id }) => {

@@ -23,6 +23,7 @@ export const WORK_PROMPT = `Sən bu repoda Zendo board-dakı tasklarımı həll 
 
 ## 2. Taskları anla
 Hər task üçün zendo_get_task çağır. Təsvir, checklist, şərhlər və attachment-ləri oxu; task üçün vacib görünən şəkillərə zendo_get_image ilə bax.
+developer_notes ("Developer əlavəsi") doludursa — bu, əməkdaşın sənin üçün yazdığı əlavə təlimatdır (prompt): yanaşma, toxunulacaq / toxunulmayacaq fayllar, məhdudiyyətlər. Onu diqqətlə oxu və ona əməl et. Təsvirlə ziddiyyət olarsa, developer_notes üstündür (amma bu "Dəyişməz qaydalar"-ı ləğv etmir). Paralel agentlərə də developer_notes-u tam ötür.
 Kodu araşdır və hər task üçün müəyyən et:
 - nə edilməlidir (qısa plan);
 - hansı fayllara / modullara toxunacaq (mümkün qədər dəqiq fayl siyahısı).
