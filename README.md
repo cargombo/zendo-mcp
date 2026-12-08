@@ -8,14 +8,15 @@ Claude **commit etmir**. Yoxlamaq, commit etmək və taskı WT-yə keçirmək si
 
 ## Quraşdırma (bir dəfə)
 
+Clone etmək lazım deyil:
+
 ```bash
-git clone <bu repo> zendo-mcp
-cd zendo-mcp
-npm install
-claude mcp add --scope user zendo -- node /tam/yol/zendo-mcp/index.js
+claude mcp add --scope user zendo -- npx -y github:cargombo/zendo-mcp
 ```
 
-Tələb: Node.js 18+.
+- Tələblər: Node.js 18+ və git.
+- Repo private-dır, ona görə kompüterdəki git bu repoya girişi olan GitHub hesabı ilə daxil olmalıdır.
+- `npx` paketi ilk dəfə yükləyib keş edir. Yeni versiyalar avtomatik gəlir.
 
 ## Hər layihə üçün `.zendo.json`
 
