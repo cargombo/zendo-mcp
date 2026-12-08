@@ -151,7 +151,7 @@ server.registerTool('zendo_project', {
 
 server.registerTool('zendo_my_tasks', {
   title: 'Mənim Claude tasklarım',
-  description: 'Bu layihədə istifadəçiyə təyin olunmuş, "In Progress" sütununda olan və "Claude həll etsin" işarəli taskları qaytarır (claude_status və açıq asılılıqlarla).',
+  description: 'Bu layihədə istifadəçiyə təyin olunmuş, "In Progress" sütununda olan və "Claude həll etsin" işarəli taskları qaytarır (claude_status və açıq asılılıqlarla). blocked=true olan task bağlandığı task Done olmadığı üçün İŞLƏNMƏMƏLİDİR.',
   inputSchema: {},
   annotations: { readOnlyHint: true },
 }, wrap(async () => {
@@ -199,7 +199,8 @@ server.registerTool('zendo_set_status', {
     'Taskın Claude statusunu dəyişir (board-dakı kartda görünür): ' +
     'queued — götürüldü, növbədədir; working — üzərində işlənir (kilid: başqa Claude götürə bilməz); ' +
     'ready — həll olundu, əməkdaş yoxlamalıdır; failed — həll edilə bilmədi. ' +
-    'HTTP 409 qayıdırsa, task üzərində başqası işləyir — o taska toxunma.',
+    'HTTP 409 qayıdırsa, task üzərində başqası işləyir — o taska toxunma. ' +
+    'HTTP 423 qayıdırsa, task bağlandığı task Done olmadığı üçün bloklanıb — o taskı İŞLƏMƏ.',
   inputSchema: {
     task_id: z.number().int().positive(),
     status: z.enum(['queued', 'working', 'ready', 'failed']),

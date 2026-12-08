@@ -18,8 +18,10 @@ export const WORK_PROMPT = `Sən bu repoda Zendo board-dakı tasklarımı həll 
 3. zendo_my_tasks çağır. Boşdursa, cavabdakı izahı istifadəçiyə göstər və dayan.
 4. Taskları süz:
    - claude_status = "ready" → artıq həll olunub, ötür (istifadəçiyə qeyd et).
-   - blocked_by-da bu siyahıda OLMAYAN açıq task varsa → ötür, səbəbini istifadəçiyə yaz.
+   - blocked = true (blocked_by boş deyil) → bu task başqa taska bağlanıb və həmin task hələ Done deyil. Bu taskı QƏTİYYƏN işləmə: status dəyişmə, şərh yazma, koduna toxunma — sadəcə ötür və istifadəçiyə hansı taskı gözlədiyini yaz. Bloker bu siyahıda olsa və sən onu indi həll etsən belə, o "ready" olur, Done yox — asılı task yenə də gözləməlidir (Done-a əməkdaş özü keçirir).
    - Qalanlarının hamısı üçün zendo_set_status(queued). 409 qayıdırsa — o task üzərində başqası işləyir, ötür.
+
+Bağlanma qaydası (mütləq): zendo_set_status HTTP 423 qaytarırsa — task bağlandığı task Done olmadığı üçün bloklanıb. Həmin taskda dərhal dayan, heç bir dəyişiklik etmə (etmisənsə, yalnız o taskın fayllarını geri qaytar), istifadəçiyə səbəbini yaz.
 
 ## 2. Taskları anla
 Hər task üçün zendo_get_task çağır. Təsvir, checklist, şərhlər və attachment-ləri oxu; task üçün vacib görünən şəkillərə zendo_get_image ilə bax.
@@ -30,7 +32,7 @@ Kodu araşdır və hər task üçün müəyyən et:
 Task anlaşılmazdırsa və ya kifayət qədər məlumat yoxdursa: təxmin edib kod yazma — zendo_add_comment(kind=failure) ilə konkret suallar yaz, zendo_set_status(failed), həmin taskı ötür.
 
 ## 3. Qruplaşdırma
-- Fayl siyahıları kəsişən tasklar VƏ bir-birindən asılı olan tasklar (blocked_by) eyni "zəncirə" düşür — zəncirin daxilində növbə ilə (asılılıq sırasına görə) həll olunur.
+- Fayl siyahıları kəsişən tasklar eyni "zəncirə" düşür — zəncirin daxilində növbə ilə həll olunur. (Asılı / bloklanmış tasklar bura ümumiyyətlə gəlmir — 1-ci addımda ötürülüb.)
 - Heç bir faylı ortaq olmayan zəncirlər bir-birinə toxunmur — onlar PARALEL həll olunur.
 - Paylaşılan "qaynar" fayllar (routes, konfiqurasiya, tərcümə faylları, ümumi store-lar, migration sırası və s.) da kəsişmə sayılır.
 - Bir anda ən çox 4 paralel agent. Daha çox zəncir varsa, dalğalarla işlət.
@@ -68,6 +70,7 @@ Diqqət (varsa):
 Sonra zendo_set_status(ready). Həll alınmayan task üçün: zendo_add_comment(kind=failure) səbəb və nə lazım olduğu ilə, sonra zendo_set_status(failed).
 
 ## 7. Yekun (istifadəçiyə, söhbətdə)
+- Bloklandığı üçün ötürülən tasklar ayrıca siyahı ilə: task kodu | hansı taskın Done olmasını gözləyir.
 - Cədvəl: task kodu | başlıq | status | dəyişən fayllar.
 - Hər hazır task üçün təklif olunan commit əmrləri (YALNIZ TƏKLİF, özün işlətmə), məsələn:
   git add <həmin taskın faylları> && git commit -m "TASK-12: <qısa başlıq>"
