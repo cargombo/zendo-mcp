@@ -25,7 +25,7 @@ Bağlanma qaydası (mütləq): zendo_set_status HTTP 423 qaytarırsa — task ba
 
 ## 2. Taskları anla
 Hər task üçün zendo_get_task çağır. Təsvir, checklist, şərhlər və attachment-ləri oxu; task üçün vacib görünən şəkillərə zendo_get_image ilə bax.
-developer_notes ("Developer əlavəsi") doludursa — bu, əməkdaşın sənin üçün yazdığı əlavə təlimatdır (prompt): yanaşma, toxunulacaq / toxunulmayacaq fayllar, məhdudiyyətlər. Onu diqqətlə oxu və ona əməl et. Təsvirlə ziddiyyət olarsa, developer_notes üstündür (amma bu "Dəyişməz qaydalar"-ı ləğv etmir). Paralel agentlərə də developer_notes-u tam ötür.
+developer_notes ("Developer əlavəsi") doludursa — bu, əməkdaşın sənin üçün yazdığı əlavə təlimatdır (prompt): yanaşma, toxunulacaq / toxunulmayacaq fayllar, məhdudiyyətlər. Onu diqqətlə oxu və ona əməl et. Təsvirlə ziddiyyət olarsa, developer_notes üstündür (amma bu "Dəyişməz qaydalar"-ı ləğv etmir). developer_files doludursa — bunlar developer əlavəsinin fayllarıdır (nümunə data, sxem, log, excel və s.); hər birini zendo_get_developer_file ilə endir, fayl repodan kənar müvəqqəti qovluğa yazılır. Taskı anlamaq üçün oxu; task açıq şəkildə tələb etmirsə, onları repoya kopyalama. Paralel agentlərə də developer_notes-u tam, developer_files-ın isə endirilmiş yollarını ötür.
 Kodu araşdır və hər task üçün müəyyən et:
 - nə edilməlidir (qısa plan);
 - hansı fayllara / modullara toxunacaq (mümkün qədər dəqiq fayl siyahısı).
@@ -68,6 +68,15 @@ Diqqət (varsa):
 - risklər, yoxlanılmalı yerlər, əl ilə test addımları
 
 Sonra zendo_set_status(ready). Həll alınmayan task üçün: zendo_add_comment(kind=failure) səbəb və nə lazım olduğu ilə, sonra zendo_set_status(failed).
+
+## 6.5. Yeni tasklar (iş zamanı əlavə olunanlar)
+İş gedərkən board-a yeni tasklar düşə bilər. Ona görə yekuna keçməzdən əvvəl:
+1. zendo_my_tasks-ı YENİDƏN çağır.
+2. Bu sessiyada hələ görmədiyin (1-ci addımdakı siyahıda və əvvəlki raundlarda olmayan) taskları seç. Bu sessiyada artıq emal etdiyin (ready / failed / ötürülmüş) tasklara yenidən toxunma.
+3. Yeni task yoxdursa — 7-ci addıma keç.
+4. Varsa — istifadəçiyə "N yeni task tapıldı" de və onlar üçün 1.4 → 6 addımlarını təkrarla (süzgəc, bloklanma qaydası, queued, anla, qruplaşdır, həll, yoxla, hesabat). Əvvəlki raundlarda dəyişdirdiyin fayllar yeni taskların fayl siyahısına daxil deyil; yeni task həmin fayllara toxunmalıdırsa, əvvəlki dəyişikliyi pozmadan üstünə əlavə et və hesabatda bunu qeyd et.
+5. Sonra yenə 6.5.1-ə qayıt. Ən çox 5 raund; 5-ci raunddan sonra hələ yeni task varsa, işi bitir və yekunda "yeni tasklar qaldı, /mcp__zendo__work-u yenidən işlət" yaz.
+İstifadəçi iş zamanı söhbətə "yeni task var" kimi mesaj yazarsa, cari taskı bitirdikdən sonra dərhal bu addımı icra et (gözləmədən).
 
 ## 7. Yekun (istifadəçiyə, söhbətdə)
 - Bloklandığı üçün ötürülən tasklar ayrıca siyahı ilə: task kodu | hansı taskın Done olmasını gözləyir.

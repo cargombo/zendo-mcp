@@ -2,6 +2,8 @@
 
 Zendo board-dakı taskları Claude Code-a verən MCP server. Claude sizə təyin olunmuş tasklar arasından **In Progress** sütunundakı (və admin-in "Claude bu sütundan götürsün" kimi işarələdiyi sütunlardakı) **"Claude həll etsin"** işarəli olanları özü götürür və lokalda həll edir. Sonra mövcud testləri işlədir və taska **"hazırdır"** hesabatı yazır.
 
+İş zamanı board-a yeni task düşərsə, Claude bitirəndən sonra siyahını yenidən yoxlayır və yeni taskları da götürür (ən çox 5 raund). Sessiyanı dayandırmaq lazım deyil.
+
 Claude **commit etmir**. Yoxlamaq, commit etmək və taskı WT-yə keçirmək sizin işinizdir.
 
 Ətraflı təlimat: Zendo → sol menyu → **Claude Code** səhifəsi.
@@ -55,6 +57,7 @@ Layihə qovluğunda Claude Code açın və bunu yazın:
 | `zendo_my_tasks` | Mənə təyin olunmuş, In Progress-də (və ya Claude mənbə sütununda) olan, Claude işarəli tasklar |
 | `zendo_get_task` | Taskın təsviri, checklist-i, şərhləri, attachment-ləri və asılılıqları |
 | `zendo_get_image` | Taskdakı şəklə baxmaq |
+| `zendo_get_developer_file` | Developer əlavəsinin faylını müvəqqəti qovluğa endirir (excel, pdf, log və s.) |
 | `zendo_set_status` | `queued` / `working` / `ready` / `failed` (`working` = kilid) |
 | `zendo_add_comment` | Taska sistem şərhi yazmaq |
 

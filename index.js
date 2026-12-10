@@ -8,6 +8,7 @@
  * Token heç vaxt alət cavablarına yazılmır — Claude onu görmür.
  */
 import fs from 'node:fs';
+import os from 'node:os';
 import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
@@ -81,7 +82,8 @@ function ensureGitExcluded(dir) {
 
 class UserError extends Error {}
 
-async function api(method, pathname, { query, body } = {}) {
+/** Token ilə sorğu göndərir və xam Response qaytarır (redirect-lər əl ilə, token yalnız eyni host-a). */
+async function request(method, pathname, { query, body, accept = 'application/json' } = {}) {
   const cfg = loadConfig();
   const url = new URL(cfg.apiUrl + pathname);
   for (const [k, v] of Object.entries(query ?? {})) url.searchParams.set(k, String(v));
@@ -97,7 +99,7 @@ async function api(method, pathname, { query, body } = {}) {
         redirect: 'manual',
         headers: {
           'X-Api-Token': cfg.token,
-          Accept: 'application/json',
+          Accept: accept,
           ...(body ? { 'Content-Type': 'application/json' } : {}),
         },
         body: body ? JSON.stringify(body) : undefined,
@@ -113,7 +115,11 @@ async function api(method, pathname, { query, body } = {}) {
     }
     target = next;
   }
+  return res;
+}
 
+async function api(method, pathname, opts = {}) {
+  const res = await request(method, pathname, opts);
   const text = await res.text();
   let data = null;
   try { data = text ? JSON.parse(text) : null; } catch { data = text; }
@@ -165,7 +171,7 @@ server.registerTool('zendo_my_tasks', {
 
 server.registerTool('zendo_get_task', {
   title: 'Task detalı',
-  description: 'Taskın tam konteksti: təsvir, developer_notes (əməkdaşın Claude üçün yazdığı əlavə təlimat — prompt kimi əməl et), checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
+  description: 'Taskın tam konteksti: təsvir, developer_notes (əməkdaşın Claude üçün yazdığı əlavə təlimat — prompt kimi əməl et), developer_files (developer əlavəsinin faylları — zendo_get_developer_file ilə endir), checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
   inputSchema: { task_id: z.number().int().positive().describe('Taskın Zendo id-si (zendo_my_tasks-dakı id)') },
   annotations: { readOnlyHint: true },
 }, wrap(async ({ task_id }) => {
@@ -191,6 +197,54 @@ server.registerTool('zendo_get_image', {
   const buf = Buffer.from(await res.arrayBuffer());
   if (buf.length > MAX_IMAGE_BYTES) throw new UserError('Şəkil çox böyükdür (5 MB-dan artıq).');
   return { content: [{ type: 'image', data: buf.toString('base64'), mimeType: type }] };
+}));
+
+const MAX_DEV_FILE_BYTES = 30 * 1024 * 1024;
+const MAX_INLINE_TEXT_BYTES = 200 * 1024;
+const TEXT_TYPES = /^(text\/|application\/(json|xml|javascript|x-yaml|yaml|sql|x-sh|csv|x-httpd-php))/;
+
+server.registerTool('zendo_get_developer_file', {
+  title: 'Developer əlavəsinin faylını endir',
+  description:
+    'Developer əlavəsinə yüklənmiş faylı (zendo_get_task → developer_files) endirir. ' +
+    'Fayl repodan KƏNAR müvəqqəti qovluğa yazılır və yolu qaytarılır — onu oxumaq / emal etmək üçün öz alətlərindən istifadə et ' +
+    '(excel, pdf, zip və s.). Kiçik mətn faylının məzmunu və şəkil birbaşa cavabda da göstərilir. ' +
+    'Bu faylları repoya kopyalama (task açıq şəkildə tələb etmirsə).',
+  inputSchema: {
+    task_id: z.number().int().positive(),
+    file_id: z.number().int().positive().describe('developer_files[].id'),
+  },
+  annotations: { readOnlyHint: true },
+}, wrap(async ({ task_id, file_id }) => {
+  const res = await request('GET', `/external/claude/tasks/${task_id}/developer-files/${file_id}`);
+  if (!res.ok) {
+    let msg = `HTTP ${res.status}`;
+    try { msg = (await res.json()).message || msg; } catch { /* JSON deyil */ }
+    if (res.status === 401) throw new UserError(`Token etibarsızdır: ${msg}`);
+    throw new UserError(`Fayl endirilmədi: ${msg}`);
+  }
+  const buf = Buffer.from(await res.arrayBuffer());
+  if (buf.length > MAX_DEV_FILE_BYTES) throw new UserError('Fayl çox böyükdür (30 MB-dan artıq).');
+
+  const type = (res.headers.get('content-type') || 'application/octet-stream').split(';')[0].trim();
+  const disposition = res.headers.get('content-disposition') || '';
+  const m = disposition.match(/filename\*=UTF-8''([^;]+)/i) || disposition.match(/filename="?([^";]+)"?/i);
+  let name = `file-${file_id}`;
+  if (m) { try { name = decodeURIComponent(m[1]); } catch { name = m[1]; } }
+  name = path.basename(name).replace(/[<>:"/\\|?*\x00-\x1f]/g, '_') || `file-${file_id}`;
+
+  const dir = path.join(os.tmpdir(), 'zendo-mcp', `task-${task_id}`, String(file_id));
+  fs.mkdirSync(dir, { recursive: true });
+  const filePath = path.join(dir, name);
+  fs.writeFileSync(filePath, buf);
+
+  const content = [{ type: 'text', text: `Fayl endirildi: ${filePath}\nTip: ${type}, ölçü: ${buf.length} bayt` }];
+  if (type.startsWith('image/') && buf.length <= MAX_IMAGE_BYTES) {
+    content.push({ type: 'image', data: buf.toString('base64'), mimeType: type });
+  } else if (TEXT_TYPES.test(type) && buf.length <= MAX_INLINE_TEXT_BYTES) {
+    content.push({ type: 'text', text: `--- ${name} ---\n${buf.toString('utf8')}` });
+  }
+  return { content };
 }));
 
 server.registerTool('zendo_set_status', {
