@@ -59,7 +59,7 @@ Zanbug xətalarının taskları `/mcp__zendo__work`-a düşmür, onlar üçün a
 
 Taskı Claude-a vermək üçün Zanbug sütunundakı taskı özünüzə təyin edin, **"Claude həll etsin"** düyməsini basın və taskı In Progress-ə (və ya Claude mənbəyi sütununa) keçirin. Claude:
 
-1. Zanbug-dan stack trace-i, eyni bug-ın bütün variantlarını və son occurrence-ləri oxuyur.
+1. Xətanın stack-ini, eyni bug-ın variantlarını və son request-ləri oxuyur (`zendo_get_bug`).
 2. Xətanı bu repoda tapır və təsnif edir:
    - **kod xətası** — kök səbəbi minimal fix ilə düzəldir (xətanı susdurmur);
    - **səs-küy** (skaner 404-ləri, validasiya) — düzgün idarə edir;
@@ -69,7 +69,7 @@ Taskı Claude-a vermək üçün Zanbug sütunundakı taskı özünüzə təyin e
 
 Bir sessiyada ən çox 10 xəta götürülür. Claude Zanbug-da xətanın statusunu dəyişmir: task Done olanda Zanbug onu özü resolved edir, xəta qayıtsa task geri açılır.
 
-Zanbug MCP qoşulubsa, Claude daha dəqiq işləyir (tam stack trace, variantlar, request-lər). Qoşmaq üçün Zanbug panelində layihə → **Claude Code** bölməsindən token yaradın və orada göstərilən `claude mcp add` əmrini işlədin. Qoşulmayıbsa, Claude task təsvirindəki stack ilə işləyir.
+Xəta detalını (layihə kodunun stack-i, eyni bug-ın variantları, son request-lər) Claude `zendo_get_bug` ilə **Zendo üzərindən** alır — Zendo onu Zanbug-dan server-server götürür. Claude Zanbug-a qoşulmur, əməkdaşa Zanbug token-i lazım deyil. Cavab yığcamdır (kod sətirləri yoxdur, Claude kodu repoda özü oxuyur): bir xəta üçün təxminən 1.5–3 min token.
 
 ## Alətlər
 
@@ -78,6 +78,7 @@ Zanbug MCP qoşulubsa, Claude daha dəqiq işləyir (tam stack trace, variantlar
 | `zendo_project` | `.zendo.json` bağlantısını yoxlayır |
 | `zendo_my_tasks` | Mənə təyin olunmuş, In Progress-də (və ya Claude mənbə sütununda) olan, Claude işarəli tasklar. `source`: `regular` / `zanbug` / `all` |
 | `zendo_get_task` | Taskın təsviri, checklist-i, şərhləri, attachment-ləri, asılılıqları; Zanbug taskında `zanbug` (layihə və xəta id-si, link) |
+| `zendo_get_bug` | Zanbug taskının xəta detalı Zendo üzərindən: layihə kodunun stack-i, variantlar, son request-lər (yığcam, maskalı) |
 | `zendo_get_image` | Taskdakı şəklə baxmaq |
 | `zendo_get_developer_file` | Developer əlavəsinin faylını müvəqqəti qovluğa endirir (excel, pdf, log və s.) |
 | `zendo_set_status` | `queued` / `working` / `ready` / `failed` (`working` = kilid) |

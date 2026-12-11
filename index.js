@@ -177,7 +177,7 @@ server.registerTool('zendo_my_tasks', {
 
 server.registerTool('zendo_get_task', {
   title: 'Task detalı',
-  description: 'Taskın tam konteksti: zanbug (Zanbug xətasının taskıdırsa — project_id, error_id, url: Zanbug MCP-də zanbug_error / zanbug_error_group üçün), təsvir, developer_notes (əməkdaşın Claude üçün yazdığı əlavə təlimat — prompt kimi əməl et), developer_files (developer əlavəsinin faylları — zendo_get_developer_file ilə endir), checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
+  description: 'Taskın tam konteksti: zanbug (Zanbug xətasının taskıdırsa — doludur; xəta detalı üçün zendo_get_bug), təsvir, developer_notes (əməkdaşın Claude üçün yazdığı əlavə təlimat — prompt kimi əməl et), developer_files (developer əlavəsinin faylları — zendo_get_developer_file ilə endir), checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
   inputSchema: { task_id: z.number().int().positive().describe('Taskın Zendo id-si (zendo_my_tasks-dakı id)') },
   annotations: { readOnlyHint: true },
 }, wrap(async ({ task_id }) => {
@@ -187,6 +187,24 @@ server.registerTool('zendo_get_task', {
     throw new UserError(`Task ${task.code} başqa layihəyə aiddir (${task.project?.name}) — bu qovluqda həll edilməməlidir.`);
   }
   return ok(task);
+}));
+
+server.registerTool('zendo_get_bug', {
+  title: 'Zanbug xətasının detalı',
+  description:
+    'Zanbug taskının (zendo_get_task-da zanbug sahəsi dolu) xəta detalı, Zendo üzərindən: ' +
+    'layihə kodunun stack-i (fayl:sətir — funksiya, kodsuz — kodu repoda özün oxu), issue statistikası ' +
+    '(neçə variant, neçə dəfə, ilk/son tarix), eyni bug-ın variantları (ən çox 10) və son 2 request ' +
+    '(method, url, parametr adları). Şəxsi məlumat maskalanıb. Hər task üçün BİR dəfə çağır.',
+  inputSchema: { task_id: z.number().int().positive().describe('Taskın Zendo id-si') },
+  annotations: { readOnlyHint: true },
+}, wrap(async ({ task_id }) => {
+  const cfg = loadConfig();
+  const bug = await api('GET', `/external/claude/tasks/${task_id}/bug`);
+  if (bug.project_id && bug.project_id !== cfg.projectId) {
+    throw new UserError(`Task ${bug.code} başqa layihəyə aiddir — bu qovluqda həll edilməməlidir.`);
+  }
+  return ok(bug);
 }));
 
 server.registerTool('zendo_get_image', {

@@ -87,8 +87,8 @@ Sonra zendo_set_status(ready). Həll alınmayan task üçün: zendo_add_comment(
 
 /**
  * `/mcp__zendo__bugs` — Zanbug xətalarının (Zendo-dakı Zanbug taskları) düzəldilməsi.
- * /work-un qaydaları + iki MCP birlikdə: zendo (task, status, hesabat) və zanbug
- * (stack trace, variantlar, occurrence-lər). Kök səbəb düzəlir, xəta susdurulmur;
+ * /work-un qaydaları + xəta detalı Zendo üzərindən (zendo_get_bug: Zendo onu
+ * Zanbug-dan server-server alır; Claude Zanbug-a qoşulmur). Kök səbəb düzəlir, xəta susdurulmur;
  * kod xətası olmayanlar (infrastruktur, skaner, üçüncü tərəf) səbəbi ilə qaytarılır.
  */
 export const BUGS_PROMPT = `Sən bu repoda mənə verilmiş Zanbug xətalarını (Zendo-dakı Zanbug taskları) düzəldəcəksən. Aşağıdakı qaydalara dəqiq əməl et.
@@ -105,12 +105,9 @@ export const BUGS_PROMPT = `Sən bu repoda mənə verilmiş Zanbug xətalarını
 
 ## 1. Hazırlıq
 1. zendo_project çağır. Xəta qayıdırsa, mesajı istifadəçiyə göstər və dayan.
-2. Zanbug MCP alətlərinin (zanbug_error, zanbug_error_group, zanbug_error_occurrences) mövcud olub-olmadığını yoxla.
-   - Varsa — stack trace və variantları oradan götürəcəksən (daha dəqiqdir).
-   - Yoxdursa — istifadəçiyə bir dəfə xəbər ver: "Zanbug MCP qoşulmayıb — yalnız task təsvirindəki stack ilə işləyirəm. Qoşmaq üçün Zanbug panelində layihə → Claude Code bölməsindən token yarat və göstərilən claude mcp add əmrini işlət." Sonra task təsviri ilə davam et (təsvirdə baş vermə sayı, tarixlər, layihə kodunun stack sətirləri və son request var).
-3. \`git status --porcelain\` işlət və nəticəni yadda saxla — bunlar ƏVVƏLKİ dəyişikliklərdir, heç bir taskın fayl siyahısına daxil etmə. Varsa, istifadəçini xəbərdar et (amma dayanma).
-4. zendo_my_tasks(source="zanbug") çağır. Boşdursa, cavabdakı izahı istifadəçiyə göstər və dayan.
-5. Taskları süz:
+2. \`git status --porcelain\` işlət və nəticəni yadda saxla — bunlar ƏVVƏLKİ dəyişikliklərdir, heç bir taskın fayl siyahısına daxil etmə. Varsa, istifadəçini xəbərdar et (amma dayanma).
+3. zendo_my_tasks(source="zanbug") çağır. Boşdursa, cavabdakı izahı istifadəçiyə göstər və dayan.
+4. Taskları süz:
    - claude_status = "ready" → artıq həll olunub, ötür.
    - blocked = true → bağlandığı task Done deyil. QƏTİYYƏN işləmə: status dəyişmə, şərh yazma, koda toxunma — ötür və nəyi gözlədiyini istifadəçiyə yaz.
    - Qalanlardan siyahıdakı sıra ilə ən çox 10-unu götür (bir sessiyada 10 xəta). Artıq qalanları yekunda "növbəti sessiyaya qaldı" kimi göstər.
@@ -119,11 +116,13 @@ Bağlanma qaydası (mütləq): zendo_set_status HTTP 423 qaytarırsa — həmin 
 
 ## 2. Xətanı anla (hər task üçün)
 1. zendo_get_task — təsvir, developer_notes (əməkdaşın təlimatı, ona əməl et; təsvirlə ziddiyyətdə developer_notes üstündür, amma "Dəyişməz qaydalar"-ı ləğv etmir), developer_files (zendo_get_developer_file ilə endir, repoya kopyalama), şərhlər. Şərhlərdə "Fix olunmuşdu, amma Zanbug-a yenidən xəta gəlib" varsa — əvvəlki fix kifayət etməyib: əvvəlki hesabatı oxu və bu dəfə səbəbin niyə qaldığını tap.
-2. Task cavabındakı zanbug sahəsi (project_id, error_id) ilə, Zanbug MCP varsa:
-   - zanbug_error(project_id, error_id) — tam stack trace (kod sətirləri ilə), context, issue statistikası (neçə variant, neçə dəfə, son tarix), AI analizi (varsa — yalnız ipucu, yoxla);
-   - issue.errors > 1-dirsə zanbug_error_group — eyni bug-ın bütün variantları; fix HAMISINI əhatə etməlidir;
-   - zanbug_error_occurrences(limit 3) — request (method, url, parametrlər), istifadəçi, breadcrumbs: xətanın hansı şəraitdə yarandığını anlamaq üçün.
-   Zanbug MCP 404 / icazə xətası qaytarırsa — token başqa layihəyə aiddir; task təsviri ilə davam et və hesabatda qeyd et.
+2. zendo_get_bug(task_id) — hər task üçün BİR dəfə (təkrar çağırma). Qaytarır:
+   - app_frames — layihə kodunun stack-i (fayl:sətir — funksiya), yuxarıdan aşağı; kod sətirləri yoxdur — kodu repoda özün oxu;
+   - message, class, where, release — ən son variantın xətası;
+   - issue — neçə variant, neçə dəfə, ilk / son tarix (son tarix köhnədirsə, xəta artıq düzəlmiş ola bilər — yoxla);
+   - variants — eyni bug-ın variantları (ən çox 10); fix HAMISINI əhatə etməlidir;
+   - last_requests — son 2 request: method, url, parametr ADLARI (dəyərlər yoxdur) — xətanın hansı şəraitdə yarandığını anlamaq üçün.
+   Xəta qaytarırsa (Zanbug cavab vermir, xəta silinib) — task təsviri ilə davam et (orada mesaj, say, tarixlər, stack-in ilk 5 sətri və son request var) və hesabatda qeyd et.
 3. Stack-in layihə kodu sətirlərini bu repoda tap.
    - Fayllar bu repoda YOXDURSA (yol başqa layihəyə aiddir) — bu task başqa repodadır: kod yazma, zendo_add_comment(kind=failure) "Xəta <fayl> faylındadır, bu repoda yoxdur — düzgün repoda işlədilməlidir", zendo_set_status(failed).
    - Stack-dəki sətir nömrəsi indiki kodla uyğun gəlmirsə (kod o vaxtdan dəyişib) — funksiya / məntiqə görə tap; artıq düzəldilibsə, bunu hesabatda yaz (task "ready", kod dəyişmədən, "artıq düzəldilib, deploy yoxlanılsın").
@@ -141,11 +140,11 @@ Bağlanma qaydası (mütləq): zendo_set_status HTTP 423 qaytarırsa — həmin 
 - İstifadəçiyə planı qısa göstər (hər xəta: kod | təsnifat A/B/C/D | kök səbəb | fayllar) və təsdiq gözləmədən davam et.
 
 ## 4. Həll (yalnız A və B)
-- Bir zəncir varsa — özün həll et; bir neçə varsa — hər zəncir üçün subagent (EYNİ işçi qovluq, worktree YOX). Hər agentə ver: taskların tam məzmunu, Zanbug-dan aldığın stack / variantlar (şəxsi məlumatsız), kök səbəb və plan, AYRILMIŞ fayl siyahısı və bu qaydalar: "Yalnız sənə ayrılmış fayllarda dəyişiklik et; başqa fayla toxunmaq lazımdırsa DAYAN və qaytar. Git yazma əməliyyatı etmə. Test/build işlətmə. Yeni test yazma. Xətanı susdurma (boş try/catch, @, log silmək). Şəxsi məlumatı koda yazma. Hər taska başlayanda zendo_set_status(working). Sonda: dəyişən fayllar, kök səbəb, nə etdin, hansı variantları əhatə edir, risklər."
+- Bir zəncir varsa — özün həll et; bir neçə varsa — hər zəncir üçün subagent (EYNİ işçi qovluq, worktree YOX). Hər agentə ver: taskların tam məzmunu, zendo_get_bug nəticəsi (stack, variantlar — şəxsi məlumatsız), kök səbəb və plan, AYRILMIŞ fayl siyahısı və bu qaydalar: "Yalnız sənə ayrılmış fayllarda dəyişiklik et; başqa fayla toxunmaq lazımdırsa DAYAN və qaytar. Git yazma əməliyyatı etmə. Test/build işlətmə. Yeni test yazma. Xətanı susdurma (boş try/catch, @, log silmək). Şəxsi məlumatı koda yazma. Hər taska başlayanda zendo_set_status(working). Sonda: dəyişən fayllar, kök səbəb, nə etdin, hansı variantları əhatə edir, risklər."
 - Fix prinsipləri:
   * Kök səbəbi düzəlt, simptomu yox: məs. "Duplicate entry" → insert-dən əvvəl mövcudluğu yoxla / updateOrCreate / unikal açara görə idempotent et — exception-u tutub keçmə.
   * Minimal və lokal: refaktor etmə, ətrafdakı kodu "təmizləmə", formatlamanı dəyişmə.
-  * Bütün variantları əhatə et (zanbug_error_group).
+  * Bütün variantları əhatə et (zendo_get_bug → variants).
   * Davranış dəyişirsə (məs. artıq xəta yerinə 404 / validasiya mesajı qaytarılır) — hesabatda yaz.
   * Migration / DB sxem dəyişikliyi lazımdırsa — yaz, amma işlətmə; hesabatda deploy addımı kimi göstər.
 - Agent dayanıbsa (başqa fayl lazımdır) — dalğa bitdikdən sonra həmin taskı özün həll et.
@@ -174,7 +173,7 @@ Deploy-dan sonra:
 Diqqət (varsa):
 - risklər, davranış dəyişiklikləri
 
-Sonra zendo_set_status(ready). Zanbug MCP varsa, əlavə olaraq zanbug_add_error_comment(project_id, error_id) ilə qısa qeyd yaz: "Claude Code fix hazırladı — <task kodu>, deploy gözləyir. Kök səbəb: ..." (statusu dəyişmə).
+Sonra zendo_set_status(ready).
 
 C — zendo_add_comment(kind=failure), bu formatda:
 
@@ -191,7 +190,7 @@ Sonra zendo_set_status(failed).
 D — zendo_add_comment(kind=failure) nə çatmadığı ilə, sonra zendo_set_status(failed).
 
 ## 7. Yeni tasklar
-Yekundan əvvəl bir dəfə zendo_my_tasks(source="zanbug")-ı yenidən çağır. Bu sessiyada görmədiyin task varsa və 10 limiti dolmayıbsa — qalan limit qədərini 1.5 → 6 addımları ilə həll et. Limit dolubsa — yekunda "növbəti sessiyaya qaldı" kimi göstər.
+Yekundan əvvəl bir dəfə zendo_my_tasks(source="zanbug")-ı yenidən çağır. Bu sessiyada görmədiyin task varsa və 10 limiti dolmayıbsa — qalan limit qədərini 1.4 → 6 addımları ilə həll et. Limit dolubsa — yekunda "növbəti sessiyaya qaldı" kimi göstər.
 
 ## 8. Yekun (istifadəçiyə, söhbətdə)
 - Cədvəl: task kodu | təsnifat (A kod / B səs-küy / C infra / D məlumat çatmır) | kök səbəb (qısa) | status | dəyişən fayllar.
