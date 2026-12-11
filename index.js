@@ -13,7 +13,7 @@ import path from 'node:path';
 import { McpServer } from '@modelcontextprotocol/sdk/server/mcp.js';
 import { StdioServerTransport } from '@modelcontextprotocol/sdk/server/stdio.js';
 import { z } from 'zod';
-import { WORK_PROMPT } from './prompts.js';
+import { WORK_PROMPT, BUGS_PROMPT } from './prompts.js';
 
 const CONFIG_NAME = '.zendo.json';
 const MAX_IMAGE_BYTES = 5 * 1024 * 1024;
@@ -157,13 +157,19 @@ server.registerTool('zendo_project', {
 
 server.registerTool('zendo_my_tasks', {
   title: 'Mənim Claude tasklarım',
-  description: 'Bu layihədə istifadəçiyə təyin olunmuş, Claude mənbə sütununda ("In Progress" və admin-in işarələdiyi əlavə sütunlar) olan və "Claude həll etsin" işarəli taskları qaytarır (claude_status və açıq asılılıqlarla). blocked=true olan task bağlandığı task Done olmadığı üçün İŞLƏNMƏMƏLİDİR.',
-  inputSchema: {},
+  description: 'Bu layihədə istifadəçiyə təyin olunmuş, Claude mənbə sütununda ("In Progress" və admin-in işarələdiyi əlavə sütunlar) olan və "Claude həll etsin" işarəli taskları qaytarır (claude_status və açıq asılılıqlarla). blocked=true olan task bağlandığı task Done olmadığı üçün İŞLƏNMƏMƏLİDİR. ' +
+    'source: "regular" — Zanbug xətası olmayan tasklar (/mcp__zendo__work), "zanbug" — yalnız Zanbug xətalarının taskları (/mcp__zendo__bugs; hər birində zanbug.project_id / error_id var), "all" — hamısı.',
+  inputSchema: {
+    source: z.enum(['all', 'regular', 'zanbug']).default('all').describe('Hansı tasklar: regular | zanbug | all'),
+  },
   annotations: { readOnlyHint: true },
-}, wrap(async () => {
+}, wrap(async ({ source = 'all' } = {}) => {
   const cfg = loadConfig();
-  const tasks = await api('GET', '/external/claude/tasks', { query: { project_id: cfg.projectId } });
+  const tasks = await api('GET', '/external/claude/tasks', { query: { project_id: cfg.projectId, source } });
   if (!tasks.length) {
+    if (source === 'zanbug') {
+      return ok('Claude-a verilmiş Zanbug xətası taskı yoxdur. Zanbug sütunundan task Claude-a belə verilir: (1) taskı özünə təyin et, (2) "Claude həll etsin" düyməsini bas, (3) taskı In Progress və ya admin-in "Claude bu sütundan götürsün" kimi işarələdiyi sütuna keçir. Bir sessiyada ən çox 10 xəta götürülür.');
+    }
     return ok('Həll ediləcək task yoxdur. Task Claude-a verilmək üçün: (1) task detalında "Claude həll etsin" düyməsi basılmalı, (2) task istifadəçiyə təyin olunmalı, (3) In Progress sütununda və ya admin-in "Claude bu sütundan götürsün" kimi işarələdiyi sütunda olmalıdır.');
   }
   return ok(tasks);
@@ -171,7 +177,7 @@ server.registerTool('zendo_my_tasks', {
 
 server.registerTool('zendo_get_task', {
   title: 'Task detalı',
-  description: 'Taskın tam konteksti: təsvir, developer_notes (əməkdaşın Claude üçün yazdığı əlavə təlimat — prompt kimi əməl et), developer_files (developer əlavəsinin faylları — zendo_get_developer_file ilə endir), checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
+  description: 'Taskın tam konteksti: zanbug (Zanbug xətasının taskıdırsa — project_id, error_id, url: Zanbug MCP-də zanbug_error / zanbug_error_group üçün), təsvir, developer_notes (əməkdaşın Claude üçün yazdığı əlavə təlimat — prompt kimi əməl et), developer_files (developer əlavəsinin faylları — zendo_get_developer_file ilə endir), checklist, şərhlər, attachment-lər (link), təsvirdəki şəkillər, açıq asılılıqlar. Şəkillərə baxmaq üçün zendo_get_image istifadə et.',
   inputSchema: { task_id: z.number().int().positive().describe('Taskın Zendo id-si (zendo_my_tasks-dakı id)') },
   annotations: { readOnlyHint: true },
 }, wrap(async ({ task_id }) => {
@@ -280,6 +286,13 @@ server.registerPrompt('work', {
   description: 'In Progress-dəki (və Claude mənbəyi kimi işarələnmiş sütunlardakı) Claude işarəli tasklarımı götür, qruplaşdır, həll et, test et və "hazırdır" hesabatı yaz (commit etmədən).',
 }, () => ({
   messages: [{ role: 'user', content: { type: 'text', text: WORK_PROMPT } }],
+}));
+
+server.registerPrompt('bugs', {
+  title: 'Zanbug xətalarını düzəlt',
+  description: 'Mənə verilmiş Zanbug xətası tasklarını götür: Zanbug-dan stack trace və variantları oxu, kök səbəbi tap, minimal fix et (commit etmədən), kod xətası olmayanları səbəbi ilə qaytar və hesabat yaz. Sessiyada ən çox 10 xəta.',
+}, () => ({
+  messages: [{ role: 'user', content: { type: 'text', text: BUGS_PROMPT } }],
 }));
 
 await server.connect(new StdioServerTransport());

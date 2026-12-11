@@ -49,13 +49,35 @@ Layihə qovluğunda Claude Code açın və bunu yazın:
 /mcp__zendo__work
 ```
 
+Zanbug xətalarının taskları `/mcp__zendo__work`-a düşmür, onlar üçün ayrıca əmr var:
+
+```
+/mcp__zendo__bugs
+```
+
+### `/mcp__zendo__bugs` — Zanbug xətalarını düzəltmək
+
+Taskı Claude-a vermək üçün Zanbug sütunundakı taskı özünüzə təyin edin, **"Claude həll etsin"** düyməsini basın və taskı In Progress-ə (və ya Claude mənbəyi sütununa) keçirin. Claude:
+
+1. Zanbug-dan stack trace-i, eyni bug-ın bütün variantlarını və son occurrence-ləri oxuyur.
+2. Xətanı bu repoda tapır və təsnif edir:
+   - **kod xətası** — kök səbəbi minimal fix ilə düzəldir (xətanı susdurmur);
+   - **səs-küy** (skaner 404-ləri, validasiya) — düzgün idarə edir;
+   - **kod xətası deyil** (disk, DB, icazə, üçüncü tərəf) — kodu dəyişmir, taskı səbəb və infrastruktur tövsiyəsi ilə `failed` edir;
+   - **məlumat çatmır** — suallarla `failed` edir.
+3. Mövcud testləri işlədir və hesabat yazır: kök səbəb, əhatə olunan hallar, deploy-dan sonra nəyə baxmaq lazımdır.
+
+Bir sessiyada ən çox 10 xəta götürülür. Claude Zanbug-da xətanın statusunu dəyişmir: task Done olanda Zanbug onu özü resolved edir, xəta qayıtsa task geri açılır.
+
+Zanbug MCP qoşulubsa, Claude daha dəqiq işləyir (tam stack trace, variantlar, request-lər). Qoşmaq üçün Zanbug panelində layihə → **Claude Code** bölməsindən token yaradın və orada göstərilən `claude mcp add` əmrini işlədin. Qoşulmayıbsa, Claude task təsvirindəki stack ilə işləyir.
+
 ## Alətlər
 
 | Alət | Nə edir |
 |---|---|
 | `zendo_project` | `.zendo.json` bağlantısını yoxlayır |
-| `zendo_my_tasks` | Mənə təyin olunmuş, In Progress-də (və ya Claude mənbə sütununda) olan, Claude işarəli tasklar |
-| `zendo_get_task` | Taskın təsviri, checklist-i, şərhləri, attachment-ləri və asılılıqları |
+| `zendo_my_tasks` | Mənə təyin olunmuş, In Progress-də (və ya Claude mənbə sütununda) olan, Claude işarəli tasklar. `source`: `regular` / `zanbug` / `all` |
+| `zendo_get_task` | Taskın təsviri, checklist-i, şərhləri, attachment-ləri, asılılıqları; Zanbug taskında `zanbug` (layihə və xəta id-si, link) |
 | `zendo_get_image` | Taskdakı şəklə baxmaq |
 | `zendo_get_developer_file` | Developer əlavəsinin faylını müvəqqəti qovluğa endirir (excel, pdf, log və s.) |
 | `zendo_set_status` | `queued` / `working` / `ready` / `failed` (`working` = kilid) |
